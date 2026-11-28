@@ -4,6 +4,8 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Flame,
   HelpCircle,
@@ -876,10 +878,87 @@ export default function App() {
                     </div>
                   </div>
 
-                  <GripDiagram
-                    activeStep={activeStepNumber}
-                    techniqueName={activeTechnique.name}
-                  />
+                  <div className="space-y-3">
+             <GripDiagram
+               activeStep={activeStepNumber}
+               techniqueName={activeTechnique.name}
+             />
+
+             {(() => {
+               const totalSteps = activeTechnique.steps.length || 5;
+               const currentStep =
+                 activeTechnique.steps.find((s) => s.number === activeStepNumber) ??
+                 activeTechnique.steps[0];
+               const isFirst = activeStepNumber <= 1;
+               const isLast = activeStepNumber >= totalSteps;
+
+               return (
+                 <div className="rounded-2xl bg-[#0D382B]/90 border border-emerald-200/[0.15] p-4 space-y-3">
+                   {currentStep && (
+                     <div className="space-y-1">
+                       <p className="text-xs font-semibold text-fuchsia-300">
+                         Adım {currentStep.number}/{totalSteps} — {currentStep.title}
+                       </p>
+                       <p className="text-xs text-emerald-100/80 leading-relaxed">
+                         {currentStep.detail}
+                       </p>
+                     </div>
+                   )}
+
+                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                     <button
+                       type="button"
+                       disabled={isFirst}
+                       onClick={() => setActiveStepNumber((prev) => Math.max(1, prev - 1))}
+                       className="min-h-[40px] px-3 py-2 rounded-xl bg-[#07231A] hover:bg-[#124938] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-emerald-100 border border-emerald-200/[0.15] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                     >
+                       <ChevronLeft className="w-4 h-4" />
+                       <span>Önceki Adım</span>
+                     </button>
+
+                     <div className="flex items-center gap-1.5">
+                       {activeTechnique.steps.map((step) => (
+                         <button
+                           key={step.number}
+                           type="button"
+                           onClick={() => setActiveStepNumber(step.number)}
+                           className={`w-8 h-8 rounded-lg font-mono-num text-xs font-semibold transition-colors cursor-pointer ${
+                             activeStepNumber === step.number
+                               ? 'bg-fuchsia-400 text-zinc-950'
+                               : 'bg-[#07231A] text-emerald-100/75 border border-emerald-200/[0.15] hover:text-white'
+                           }`}
+                         >
+                           {step.number}
+                         </button>
+                       ))}
+                     </div>
+
+                     {isLast ? (
+                       <button
+                         type="button"
+                         onClick={() => setMode('drill')}
+                         className="min-h-[40px] px-3.5 py-2 rounded-xl bg-fuchsia-400 hover:bg-fuchsia-300 text-xs font-semibold text-zinc-950 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                       >
+                         <Video className="w-4 h-4" />
+                         <span>Antrenmana Geç</span>
+                       </button>
+                     ) : (
+                       <button
+                         type="button"
+                         onClick={() =>
+                           setActiveStepNumber((prev) => Math.min(totalSteps, prev + 1))
+                         }
+                         className="min-h-[40px] px-3.5 py-2 rounded-xl bg-fuchsia-400 hover:bg-fuchsia-300 text-xs font-semibold text-zinc-950 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                       >
+                         <span>Sonraki Adım</span>
+                         <ChevronRight className="w-4 h-4" />
+                       </button>
+                     )}
+                   </div>
+                 </div>
+               );
+             })()}
+           </div>
                 </section>
 
                 {/* Right Column: Fotoğraf Çek / Yükle & 5-Heading Gemini Analysis */}
