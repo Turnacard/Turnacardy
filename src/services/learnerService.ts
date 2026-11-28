@@ -13,7 +13,14 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import type { CoLearningNudge, FriendEdge, LearnerProfile, Technique, UserProgress } from '../types';
+import type {
+  CoLearningNudge,
+  FriendEdge,
+  LearnerProfile,
+  SolanaPurchaseReceipt,
+  Technique,
+  UserProgress,
+} from '../types';
 
 function generateFriendCode(uid: string): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -58,7 +65,22 @@ export async function ensureUserProfiles(
   try {
     const learnerSnap = await getDoc(learnerRef);
     if (learnerSnap.exists()) {
-      return learnerSnap.data() as LearnerProfile;
+      const existing = learnerSnap.data() as Partial<LearnerProfile>;
+      return {
+        uid: existing.uid || uid,
+        displayName: existing.displayName || displayName,
+        friendCode: existing.friendCode || generateFriendCode(uid),
+        currentTechnique: existing.currentTechnique || activeTechnique.name,
+        currentTechniqueTitle: existing.currentTechniqueTitle || activeTechnique.title,
+        xp: existing.xp ?? 0,
+        streakDays: existing.streakDays ?? 0,
+        completedReps: existing.completedReps ?? 0,
+        photoChecks: existing.photoChecks ?? 0,
+        lastPracticeDate: existing.lastPracticeDate ?? '',
+        unlockedBadgeIds: Array.isArray(existing.unlockedBadgeIds) ? existing.unlockedBadgeIds : [],
+        practicedTechniques: Array.isArray(existing.practicedTechniques) ? existing.practicedTechniques : [],
+        unlockedTrickIds: Array.isArray(existing.unlockedTrickIds) ? existing.unlockedTrickIds : [],
+      };
     }
 
     const friendCode = generateFriendCode(uid);
@@ -66,8 +88,8 @@ export async function ensureUserProfiles(
       uid,
       displayName,
       friendCode,
-      currentTechnique: sanitizeStr(activeTechnique.name, 'Double Lift', 80),
-      currentTechniqueTitle: sanitizeStr(activeTechnique.title, 'Double Lift Nasıl Yapılır?', 120),
+      currentTechnique: sanitizeStr(activeTechnique.name, 'Mekanik Tutuş', 80),
+      currentTechniqueTitle: sanitizeStr(activeTechnique.title, 'Mekanik Tutuş Nasıl Yapılır?', 120),
       xp: Math.max(0, Math.min(10000000, Math.floor(localProgress.xp))),
       streakDays: Math.max(0, Math.min(36500, Math.floor(localProgress.streakDays))),
       completedReps: Math.max(0, Math.min(1000000, Math.floor(localProgress.completedReps))),
@@ -75,6 +97,7 @@ export async function ensureUserProfiles(
       lastPracticeDate: sanitizeStr(localProgress.lastPracticeDate, '', 20),
       unlockedBadgeIds: localProgress.unlockedBadgeIds.slice(0, 20),
       practicedTechniques: localProgress.practicedTechniques.slice(0, 30),
+      unlockedTrickIds: localProgress.unlockedTrickIds.slice(0, 20),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -103,6 +126,7 @@ export async function ensureUserProfiles(
       lastPracticeDate: initialProfile.lastPracticeDate as string,
       unlockedBadgeIds: initialProfile.unlockedBadgeIds as string[],
       practicedTechniques: initialProfile.practicedTechniques as string[],
+      unlockedTrickIds: initialProfile.unlockedTrickIds as string[],
     };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `learners/${uid}`);
@@ -119,8 +143,8 @@ export async function syncLearnerProgress(
   try {
     await updateDoc(learnerRef, {
       displayName: sanitizeStr(displayName, 'Sihirbaz', 50),
-      currentTechnique: sanitizeStr(activeTechnique.name, 'Double Lift', 80),
-      currentTechniqueTitle: sanitizeStr(activeTechnique.title, 'Double Lift Nasıl Yapılır?', 120),
+      currentTechnique: sanitizeStr(activeTechnique.name, 'Mekanik Tutuş', 80),
+      currentTechniqueTitle: sanitizeStr(activeTechnique.title, 'Mekanik Tutuş Nasıl Yapılır?', 120),
       xp: Math.max(0, Math.min(10000000, Math.floor(progress.xp))),
       streakDays: Math.max(0, Math.min(36500, Math.floor(progress.streakDays))),
       completedReps: Math.max(0, Math.min(1000000, Math.floor(progress.completedReps))),
@@ -128,11 +152,54 @@ export async function syncLearnerProgress(
       lastPracticeDate: sanitizeStr(progress.lastPracticeDate, '', 20),
       unlockedBadgeIds: progress.unlockedBadgeIds.slice(0, 20),
       practicedTechniques: progress.practicedTechniques.slice(0, 30),
+      unlockedTrickIds: progress.unlockedTrickIds.slice(0, 20),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `learners/${uid}`);
   }
+}
+
+export async function recordSolanaPurchase(
+  uid: string,
+  receipt: Omit<SolanaPurchaseReceipt, 'ownerId'>
+): Promise<void> {
+  const safePurchaseId = receipt.signature.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const path = `learners/${uid}/solanaPurchases/${safePurchaseId}`;
+  try {
+    await setDoc(doc(db, 'learners', uid, 'solanaPurchases', safePurchaseId), {
+      ownerId: uid,
+      trickId: sanitizeStr(receipt.trickId, 'trick', 64),
+      signature: sanitizeStr(receipt.signature, '', 128),
+      amountSol: Number(receipt.amountSol) || 0.01,
+      network: receipt.network === 'mainnet-beta' ? 'mainnet-beta' : 'devnet',
+      walletAddress: sanitizeStr(receipt.walletAddress, '', 64),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export function subscribeSolanaPurchases(
+  uid: string,
+  onChange: (purchases: SolanaPurchaseReceipt[]) => void
+): Unsubscribe {
+  const path = `learners/${uid}/solanaPurchases`;
+  const q = query(collection(db, 'learners', uid, 'solanaPurchases'), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: SolanaPurchaseReceipt[] = [];
+      snapshot.forEach((d) => {
+        list.push(d.data() as SolanaPurchaseReceipt);
+      });
+      onChange(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
 }
 
 export async function addFriendByCode(

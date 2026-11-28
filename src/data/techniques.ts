@@ -3,7 +3,7 @@ import type { Technique } from '../types';
 export const DIFFICULTY_LABELS: Record<Technique['difficulty'], string> = {
   Başlangıç: 'Kolay',
   Orta: 'Orta',
-  İleri: 'Uzman',
+  İleri: 'Zor',
 };
 
 export const DIFFICULTY_ORDER: Record<Technique['difficulty'], number> = {
@@ -11,6 +11,16 @@ export const DIFFICULTY_ORDER: Record<Technique['difficulty'], number> = {
   Orta: 2,
   İleri: 3,
 };
+
+export function getPointsRank(points: number): {
+  title: string;
+  nextThreshold: number | null;
+} {
+  if (points >= 1000) return { title: 'Grandmaster', nextThreshold: null };
+  if (points >= 500) return { title: 'Sihir Ustası', nextThreshold: 1000 };
+  if (points >= 200) return { title: 'Kart Kalfası', nextThreshold: 500 };
+  return { title: 'Çırak', nextThreshold: 200 };
+}
 
 export const MECHANICS_GRIP_PRIMER = {
   title: 'Mekanik Tutuş (Mechanic’s Grip) Nedir?',
@@ -24,51 +34,9 @@ export const MECHANICS_GRIP_PRIMER = {
 };
 
 export const PRESET_TECHNIQUES: Technique[] = [
-  {
-    id: 'double-lift',
-    name: 'Double Lift',
-    title: 'Double Lift Nasıl Yapılır?',
-    summary:
-      'Destenin en üstündeki iki kartı tek bir kartmış gibi doğal şekilde kaldırıp çevirme ve gizlice geri bırakma tekniği.',
-    difficulty: 'Orta',
-    steps: [
-      {
-        number: 1,
-        title: 'Mekanik Tutuş ve Pinky Break',
-        detail:
-          'Desteyi baskın olmayan elinde Mekanik Tutuşa (Mechanic’s Grip) al. Sağ başparmakla üstten iki kartı hafifçe yokla veya serçe parmak ucuyla iki kartın altında görünmez bir boşluk (Pinky Break) oluştur.',
-        visualCue: 'Deste avuç içinde düz, serçe parmak ucu üstteki 2 kartın altında hafif kırık oluşturuyor.',
-      },
-      {
-        number: 2,
-        title: 'İki Kartı Tek Blokta Hizalama',
-        detail:
-          'Kaldırmadan önce başparmak ve orta parmağınla üstteki iki kartın kenarlarını desteye nazikçe bastırarak sıfır taşma olacak şekilde hizala; tek kart kalınlığı illüzyonu burada başlar.',
-        visualCue: 'Üstteki iki kartın kenarları tamamen bitişik, arada boşluk veya kayma görünmüyor.',
-      },
-      {
-        number: 3,
-        title: 'Çift Kartı Sağdan Kavrama',
-        detail:
-          'Sağ elinin başparmağını alt kenara, orta ve yüzük parmaklarını üst sağ köşeye yerleştir. İki kartı destenin üzerinden yukarı değil, hafifçe sağa ve yatay yay çizerek tek parça gibi kaldır.',
-        visualCue: 'Sağ el üst 2 kartı köşelerden tutmuş, iki kart ayrılmadan tek bir blok halinde kalkıyor.',
-      },
-      {
-        number: 4,
-        title: 'Doğal Çevirme ve Gösterme',
-        detail:
-          'Kartı izleyiciye göstermek için kitabın sayfasını çevirir gibi destenin sol kenarını destek alarak yüzü yukarı çevir. Parmaklarını sıkmadan gevşek tut ki iki kart arasında aralık açılmasın.',
-        visualCue: 'Çift kart destenin üstüne yüzü dönük yatırılmış ve kenarları hala tek kart gibi hizalı.',
-      },
-      {
-        number: 5,
-        title: 'İz Bırakmadan Geri Bırakma',
-        detail:
-          'Kartı tekrar yüzü aşağı çevirirken destenin sol kenarına yasla, iki kartı aynı hizada bırak ve en üstteki tek kartı sanki gösterdiğin kartmış gibi masaya veya seyirciye uzat.',
-        visualCue: 'Kartlar desteye sıfır taşma ile geri oturmuş, üst tek kart doğal biçimde ileri sürülmeye hazır.',
-      },
-    ],
-  },
+  // ========================
+  // 3 ÜCRETSİZ TEKNİK (Kolay, Orta, Zor)
+  // ========================
   {
     id: 'mechanics-grip',
     name: 'Mekanik Tutuş',
@@ -76,6 +44,7 @@ export const PRESET_TECHNIQUES: Technique[] = [
     summary:
       'Sıfırdan başlayanlar için tüm kart sihirbazlığı tekniklerinin temeli olan doğal, dengeli ve gizli hamlelere uygun deste tutuşu.',
     difficulty: 'Başlangıç',
+    tier: 'free',
     steps: [
       {
         number: 1,
@@ -115,137 +84,48 @@ export const PRESET_TECHNIQUES: Technique[] = [
     ],
   },
   {
-    id: 'pinky-break',
-    name: 'Pinky Break',
-    title: 'Pinky Break Nasıl Yapılır?',
+    id: 'double-lift',
+    name: 'Double Lift',
+    title: 'Double Lift Nasıl Yapılır?',
     summary:
-      'Mekanik tutuş içindeyken destenin belirli bir noktasında serçe parmak ucuyla seyirciye görünmeyen gizli bir ayrım oluşturma tekniği.',
-    difficulty: 'Başlangıç',
-    steps: [
-      {
-        number: 1,
-        title: 'Rahat Mekanik Tutuş',
-        detail:
-          'Desteyi sol avuç içine Mekanik Tutuşta yerleştir; işaret parmağı ön kısa kenarda, orta ve yüzük parmaklar sağ uzun kenarda dursun.',
-        visualCue: 'Deste sol elde dengeli, parmaklar kasılmadan kenarları sarıyor.',
-      },
-      {
-        number: 2,
-        title: 'Üst Kartları Sayma veya Kesme',
-        detail:
-          'Sağ başparmağınla destenin arka köşesinden 1 veya 2 kartı hafifçe aşağı çekip bırakarak ayrım noktasını belirle.',
-        visualCue: 'Sağ başparmak destenin arka sağ köşesinde kart ayrımını yakalıyor.',
-      },
-      {
-        number: 3,
-        title: 'Serçe Etini Yerleştirme',
-        detail:
-          'Sol serçe parmağının iç yumuşak etini belirlediğin kart paketinin tam altına sadece 1-2 milimetre sıkıştır.',
-        visualCue: 'Serçe parmak ucu deste kenarında çok ince bir boşluğu sabit tutuyor.',
-      },
-      {
-        number: 4,
-        title: 'Ön ve Yan Açıyı Kapatma',
-        detail:
-          'İşaret parmağı ve başparmağını ön ve sol kenarları kapalı tutacak şekilde doğal konumda bırak; ayrım sadece arka sağ köşeden hissedilsin.',
-        visualCue: 'Ön kenardan bakıldığında deste tek ve kesintisiz bir blok gibi görünüyor.',
-      },
-      {
-        number: 5,
-        title: 'Baskısız Sabit Tutma',
-        detail:
-          'Desteyi sıkarsan ayrım genişler ve belli olur. Bileğini hafifçe eğerek üst paketi rahat bırak ve sonraki hamleye hazır bekle.',
-        visualCue: 'El doğal açıda, kırık noktası dışarıdan görünmeden korunuyor.',
-      },
-    ],
-  },
-  {
-    id: 'hindu-shuffle',
-    name: 'Hindu Shuffle',
-    title: 'Hindu Shuffle Nasıl Yapılır?',
-    summary:
-      'Kartları akıcı paketler halinde sıyırarak karıştıran, kontrol ve peek için temel olan klasik karıştırma tekniği.',
-    difficulty: 'Başlangıç',
-    steps: [
-      {
-        number: 1,
-        title: 'Sağ El Biddle Tutuşu',
-        detail:
-          'Desteyi sağ elinde uzun kenarlarından başparmak ve orta parmakla tut; işaret parmağı kartların sırtına hafifçe dokunsun.',
-        visualCue: 'Sağ el desteyi uzun kenarlarından dengeli ve gevşek biçimde tutuyor.',
-      },
-      {
-        number: 2,
-        title: 'Sol Avuç Kabul Pozisyonu',
-        detail:
-          'Sol elini avuç içi yukarı bakacak şekilde aç ve parmaklarını sağ eldeki destenin altından küçük paketler alacak biçimde hazırla.',
-        visualCue: 'Sol avuç destenin altında alıcı beşik şeklinde açık bekliyor.',
-      },
-      {
-        number: 3,
-        title: 'Üstten İnce Paket Sıyırma',
-        detail:
-          'Sol başparmağın ve orta parmağınla sağdaki destenin en üstündeki ince bir kart paketini nazikçe kavrayıp sol avucuna çek.',
-        visualCue: 'Üstten ince bir kart grubu sol avuca düzgünce çekiliyor.',
-      },
-      {
-        number: 4,
-        title: 'Ritimli Seri Tekrar',
-        detail:
-          'Sağ eli küçük dairelerle ileri-geri hareket ettirerek sol parmakların her geçişte üstten yeni bir ince paket sıyırmasını sağla.',
-        visualCue: 'Paketler sol avuçta kenarları dağılmadan üst üste birikiyor.',
-      },
-      {
-        number: 5,
-        title: 'Son Paketi Üste Bırakma',
-        detail:
-          'Sağ elde kalan son kart grubunu sol eldeki destenin üzerine düzgünce yerleştir ve iki elinle dört kenarı hafifçe hizala.',
-        visualCue: 'Deste tek elde toplanmış ve dört kenarı pürüzsüz hizalanmış.',
-      },
-    ],
-  },
-  {
-    id: 'elmsley-count',
-    name: 'Elmsley Count',
-    title: 'Elmsley Count (Hayalet Sayım) Nasıl Yapılır?',
-    summary:
-      'Eldeki 4 kartı dört kart gibi sayarken üçüncü kartı görünmez biçimde gizleme tekniği.',
+      'Destenin en üstündeki iki kartı tek bir kartmış gibi doğal şekilde kaldırıp çevirme ve gizlice geri bırakma tekniği.',
     difficulty: 'Orta',
+    tier: 'free',
     steps: [
       {
         number: 1,
-        title: 'Üç Parmak Köşe Tutuşu',
+        title: 'Mekanik Tutuş ve Pinky Break',
         detail:
-          'Dört kartı sol elinin başparmağı üstte, orta ve yüzük parmakları altta olacak şekilde kısa arka kenarından hafifçe tut.',
-        visualCue: '4 kart sol el parmak uçlarında yatay ve tamamen hizalı duruyor.',
+          'Desteyi baskın olmayan elinde Mekanik Tutuşa (Mechanic’s Grip) al. Sağ başparmakla üstten iki kartı hafifçe yokla veya serçe parmak ucuyla iki kartın altında görünmez bir boşluk (Pinky Break) oluştur.',
+        visualCue: 'Deste avuç içinde düz, serçe parmak ucu üstteki 2 kartın altında hafif kırık oluşturuyor.',
       },
       {
         number: 2,
-        title: 'İlk Kartı Sağa Alma',
+        title: 'İki Kartı Tek Blokta Hizalama',
         detail:
-          'Sağ başparmağınla en üstteki 1. kartı sola doğru değil, doğrudan sağ elin tutuşuna kaydırarak al ve "Bir" diye say.',
-        visualCue: 'Üstteki ilk kart sağ ele geçmiş, kalan 3 kart sol elde hizalı.',
+          'Kaldırmadan önce başparmak ve orta parmağınla üstteki iki kartın kenarlarını desteye nazikçe bastırarak sıfır taşma olacak şekilde hizala; tek kart kalınlığı illüzyonu burada başlar.',
+        visualCue: 'Üstteki iki kartın kenarları tamamen bitişik, arada boşluk veya kayma görünmüyor.',
       },
       {
         number: 3,
-        title: 'Çift Bloğu İtme ve Takas',
+        title: 'Çift Kartı Sağdan Kavrama',
         detail:
-          'Sol başparmak ile ortadaki iki kartı tek bir blok halinde sağa it. Sağ parmaklar bu bloğu alırken alttaki ilk kartı sol el parmaklarının altına gizlice geri bırak.',
-        visualCue: 'İki kartlık blok sağa geçerken alt kart sol ele geri alınıyor.',
+          'Sağ elinin başparmağını alt kenara, orta ve yüzük parmaklarını üst sağ köşeye yerleştir. İki kartı destenin üzerinden yukarı değil, hafifçe sağa ve yatay yay çizerek tek parça gibi kaldır.',
+        visualCue: 'Sağ el üst 2 kartı köşelerden tutmuş, iki kart ayrılmadan tek bir blok halinde kalkıyor.',
       },
       {
         number: 4,
-        title: 'Üçüncü Kartı Üstten Çekme',
+        title: 'Doğal Çevirme ve Gösterme',
         detail:
-          'Sağ eldeki bloğun üstüne sol başparmağınla kalan kartı aynı ritimde çekerek "Üç" sayımını bozmadan tamamla.',
-        visualCue: 'Kartlar aynı tempoda sağ elde üst üste biniyor, kenar kayması yok.',
+          'Kartı izleyiciye göstermek için kitabın sayfasını çevirir gibi destenin sol kenarını destek alarak yüzü yukarı çevir. Parmaklarını sıkmadan gevşek tut ki iki kart arasında aralık açılmasın.',
+        visualCue: 'Çift kart destenin üstüne yüzü dönük yatırılmış ve kenarları hala tek kart gibi hizalı.',
       },
       {
         number: 5,
-        title: 'Son Kartı Üste Yerleştirme',
+        title: 'İz Bırakmadan Geri Bırakma',
         detail:
-          'Sol elde kalan son kartı da ritmi hiç değiştirmeden en üste koyarak "Dört" say; tüm kartlar eşit görünmelidir.',
-        visualCue: 'Tüm paket tek elde toplanmış ve 4 kart ritmi eşit tamamlanmış.',
+          'Kartı tekrar yüzü aşağı çevirirken destenin sol kenarına yasla, iki kartı aynı hizada bırak ve en üstteki tek kartı sanki gösterdiğin kartmış gibi masaya veya seyirciye uzat.',
+        visualCue: 'Kartlar desteye sıfır taşma ile geri oturmuş, üst tek kart doğal biçimde ileri sürülmeye hazır.',
       },
     ],
   },
@@ -254,8 +134,9 @@ export const PRESET_TECHNIQUES: Technique[] = [
     name: 'Classic Pass',
     title: 'Classic Pass Nasıl Yapılır?',
     summary:
-      'İki elin görünmez bir koordinasyonuyla destenin alt ve üst yarısının yerini sessizce değiştiren ileri seviye kart kontrolü.',
+      'İki elin görünmez bir koordinasyonuyla destenin alt ve üst yarısının yerini sessizce değiştiren zor seviye kart kontrolü.',
     difficulty: 'İleri',
+    tier: 'free',
     steps: [
       {
         number: 1,
@@ -291,6 +172,151 @@ export const PRESET_TECHNIQUES: Technique[] = [
         detail:
           'Hamle bittikten sonra sağ elinle destenin kenarlarını hafifçe okşayarak düzelt; hareketi tek bir nefes anında ve bakış yönlendirmesiyle tamamla.',
         visualCue: 'Deste dört kenardan tamamen hizalı ve doğal tutuşa dönmüş.',
+      },
+    ],
+  },
+
+  // ========================
+  // 3 SOLANA ÜCRETLİ TEKNİK (Kolay, Orta, Zor)
+  // ========================
+  {
+    id: 'charlier-cut',
+    name: 'Charlier Cut',
+    title: 'Charlier Cut (Tek El Kesme) Nasıl Yapılır?',
+    summary:
+      'Tek elle desteyi ikiye bölüp alt paketi başparmak yardımıyla üste geçiren görsel ve akıcı tek el kesme tekniği.',
+    difficulty: 'Başlangıç',
+    tier: 'paid',
+    priceSol: 0.01,
+    steps: [
+      {
+        number: 1,
+        title: 'Yüksek Tek El Tutuşu',
+        detail:
+          'Desteyi sol elinin parmak uçlarına yakın, normal Mekanik Tutuştan biraz daha yüksekte tut; avuç içi altında paketlerin dönebileceği bir boşluk oluşsun.',
+        visualCue: 'Deste parmak uçlarına yakın yükselmiş, avuç içinde rahat dönme boşluğu var.',
+      },
+      {
+        number: 2,
+        title: 'Alt Paketi Serbest Bırakma',
+        detail:
+          'Başparmağın baskısını hafifçe azaltarak destenin alt yarısının yerçekimiyle avuç içine düşmesine izin ver; üst yarı başparmak ile parmaklar arasında sabit kalsın.',
+        visualCue: 'Deste iki net pakete ayrılmış, alt paket avuç içine yaslanmış.',
+      },
+      {
+        number: 3,
+        title: 'İşaret Parmağı İtişi',
+        detail:
+          'Sol işaret parmağını alt paketin altına yerleştir ve alt paketin dış kenarını yukarı, başparmağın hizasına doğru nazikçe it.',
+        visualCue: 'İşaret parmağı alt paketi yukarı kaldırırken iki paket üçgen açı oluşturuyor.',
+      },
+      {
+        number: 4,
+        title: 'Paketlerin Geçiş Anı',
+        detail:
+          'Alt paketin üst kenarı üst paketin yanından kurtulduğu anda başparmağını hafifçe gevşeterek üst paketin alta kaymasını sağla.',
+        visualCue: 'Üstteki eski paket aşağı kayıyor, itilen paket üst konuma geçiyor.',
+      },
+      {
+        number: 5,
+        title: 'Tek Elde Hizalama',
+        detail:
+          'İşaret parmağını çekip orta, yüzük ve serçe parmaklarla iki paketi tek blok halinde kapat; dört kenarı başparmakla hafifçe düzelt.',
+        visualCue: 'Deste tek elde düzgünce kapanmış ve tam hizaya oturmuş.',
+      },
+    ],
+  },
+  {
+    id: 'elmsley-count',
+    name: 'Elmsley Count',
+    title: 'Elmsley Count (Hayalet Sayım) Nasıl Yapılır?',
+    summary:
+      'Eldeki 4 kartı dört kart gibi sayarken üçüncü kartı görünmez biçimde gizleyen klasik ve en çok kullanılan paket numarası sayımı.',
+    difficulty: 'Orta',
+    tier: 'paid',
+    priceSol: 0.025,
+    steps: [
+      {
+        number: 1,
+        title: 'Üç Parmak Köşe Tutuşu',
+        detail:
+          'Dört kartı sol elinin başparmağı üstte, orta ve yüzük parmakları altta olacak şekilde kısa arka kenarından hafifçe tut.',
+        visualCue: '4 kart sol el parmak uçlarında yatay ve tamamen hizalı duruyor.',
+      },
+      {
+        number: 2,
+        title: 'İlk Kartı Sağa Alma',
+        detail:
+          'Sağ başparmağınla en üstteki 1. kartı doğrudan sağ elin tutuşuna kaydırarak al ve "Bir" diye say.',
+        visualCue: 'Üstteki ilk kart sağ ele geçmiş, kalan 3 kart sol elde hizalı.',
+      },
+      {
+        number: 3,
+        title: 'Çift Bloğu İtme ve Takas',
+        detail:
+          'Sol başparmak ile ortadaki iki kartı tek bir blok halinde sağa it. Sağ parmaklar bu bloğu alırken alttaki ilk kartı sol el parmaklarının altına gizlice geri bırak.',
+        visualCue: 'İki kartlık blok sağa geçerken alt kart sol ele geri alınıyor.',
+      },
+      {
+        number: 4,
+        title: 'Üçüncü Kartı Üstten Çekme',
+        detail:
+          'Sağ eldeki bloğun üstüne sol başparmağınla kalan kartı aynı ritimde çekerek "Üç" sayımını bozmadan tamamla.',
+        visualCue: 'Kartlar aynı tempoda sağ elde üst üste biniyor, kenar kayması yok.',
+      },
+      {
+        number: 5,
+        title: 'Son Kartı Üste Yerleştirme',
+        detail:
+          'Sol elde kalan son kartı da ritmi hiç değiştirmeden en üste koyarak "Dört" say; tüm kartlar eşit görünmelidir.',
+        visualCue: 'Tüm paket tek elde toplanmış ve 4 kart ritmi eşit tamamlanmış.',
+      },
+    ],
+  },
+  {
+    id: 'erdnase-color-change',
+    name: 'Erdnase Color Change',
+    title: 'Erdnase Color Change Nasıl Yapılır?',
+    summary:
+      'Avuç içi destenin üzerinden sürtünerek geçerken en üstteki kartı izleyici gözü önünde anında başka bir karta dönüştürme tekniği.',
+    difficulty: 'İleri',
+    tier: 'paid',
+    priceSol: 0.05,
+    steps: [
+      {
+        number: 1,
+        title: 'Açık Yüzlü Mekanik Tutuş',
+        detail:
+          'Desteyi sol elde yüzü yukarı bakacak şekilde Mekanik Tutuşta tut; üstteki iki kart tam hizalı ve ön açı seyirciye temiz görünür olsun.',
+        visualCue: 'Deste yüzü yukarı açık, dört kenar kusursuz hizalanmış duruyor.',
+      },
+      {
+        number: 2,
+        title: 'Sağ Avuç Örtüsü ve İleri Kaydırma',
+        detail:
+          'Sağ elini parmaklar bitişik şekilde destenin üzerine düz kapat ve avuç içi tabanıyla (etli kısım) üst kartı ileriye, yaklaşık 2 cm öne kaydır.',
+        visualCue: 'Sağ el desteyi tamamen örtüyor, üst kart öne doğru hafifçe sürülüyor.',
+      },
+      {
+        number: 3,
+        title: 'İkinci Kartı Avuç Altında Tutma',
+        detail:
+          'Öne ittiğin kartın açığa çıkardığı ikinci kartı sağ avuç içi hafifçe kavrayarak sabit tutarken, sol elinle alttaki desteyi biraz geri çek.',
+        visualCue: 'Sağ avuç yeni kartı örterken alt deste kısa anlığına geriye ayrılıyor.',
+      },
+      {
+        number: 4,
+        title: 'Öne Sürülen Kartı Alta Alma',
+        detail:
+          'Sol elin parmaklarıyla öne çıkmış olan eski kartı alttan çekip sağdaki gizli yeni kartın altına kaydırmaya başla.',
+        visualCue: 'Sağ el tek akıcı ileri-geri hareketi koruyor, yan kenarlar kapalı.',
+      },
+      {
+        number: 5,
+        title: 'Dönüşüm Anı ve Temiz Açılış',
+        detail:
+          'Sağ elin geri çekilirken yeni kartı tam destenin üzerine oturt ve parmakları nazikçe kenarlardan çekerek değişmiş kartı seyirciye sergile.',
+        visualCue: 'Yeni kart destenin üstünde sıfır taşmayla duruyor, eller rahat ve açık.',
       },
     ],
   },

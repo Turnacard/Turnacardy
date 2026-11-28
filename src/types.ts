@@ -5,12 +5,16 @@ export interface TechniqueStep {
   visualCue: string;
 }
 
+export type TechniqueTier = 'free' | 'paid';
+
 export interface Technique {
   id: string;
   name: string;
   title: string;
   summary: string;
   difficulty: 'Başlangıç' | 'Orta' | 'İleri';
+  tier: TechniqueTier;
+  priceSol?: number;
   steps: TechniqueStep[];
   isCustom?: boolean;
 }
@@ -30,6 +34,18 @@ export interface StageCoachResult {
   tip: string;
 }
 
+export interface OnChainUnlockProof {
+  trickId: string;
+  signature: string;
+  amountSol: number;
+  network: 'devnet' | 'mainnet-beta';
+  walletAddress?: string;
+  slot?: number;
+  blockTime?: number | null;
+  memo?: string | null;
+  explorerUrl: string;
+}
+
 export interface UserProgress {
   xp: number;
   streakDays: number;
@@ -39,6 +55,7 @@ export interface UserProgress {
   lastPracticeDate: string;
   practicedTechniques: string[];
   unlockedBadgeIds: string[];
+  unlockedTrickIds: string[];
 }
 
 export interface AchievementDef {
@@ -66,6 +83,7 @@ export interface LearnerProfile {
   lastPracticeDate: string;
   unlockedBadgeIds: string[];
   practicedTechniques: string[];
+  unlockedTrickIds: string[];
 }
 
 export interface FriendEdge {
@@ -88,4 +106,26 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'model';
   text: string;
+}
+
+export interface SolanaConfig {
+  network: 'devnet' | 'mainnet-beta';
+  rpcUrl: string;
+  treasuryAddress: string;
+}
+
+export interface SolanaWalletState {
+  connected: boolean;
+  address: string | null;
+  providerName: string | null;
+  balanceSol: number | null;
+}
+
+export interface SolanaPurchaseReceipt {
+  ownerId: string;
+  trickId: string;
+  signature: string;
+  amountSol: number;
+  network: 'devnet' | 'mainnet-beta';
+  walletAddress: string;
 }

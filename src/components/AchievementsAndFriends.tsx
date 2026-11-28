@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { ACHIEVEMENTS } from '../data/achievements';
+import { getPointsRank } from '../data/techniques';
 import type { CoLearningNudge, FriendEdge, LearnerProfile, UserProgress } from '../types';
 
 interface AchievementsAndFriendsProps {
@@ -137,7 +138,7 @@ export function AchievementsAndFriends({
           </span>
         </div>
 
-        {/* Streak Highlight Strip */}
+        {/* Streak & Puan Highlight Strip */}
         <div className="rounded-xl bg-[#07231A] border border-white/[0.07] p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-fuchsia-400/15 border border-fuchsia-400/25 flex items-center justify-center text-fuchsia-300 shrink-0">
@@ -145,7 +146,11 @@ export function AchievementsAndFriends({
             </div>
             <div>
               <p className="text-sm font-semibold text-white">
-                Güncel Seri: <span className="font-mono-num text-fuchsia-300">{progress.streakDays} gün</span>
+                <span className="font-mono-num text-fuchsia-300">{progress.xp} Puan</span>
+                <span aria-hidden="true" className="text-emerald-200/45 mx-1.5">·</span>
+                <span className="text-amber-200">{getPointsRank(progress.xp).title}</span>
+                <span aria-hidden="true" className="text-emerald-200/45 mx-1.5">·</span>
+                <span className="font-mono-num text-teal-300">{progress.streakDays} gün seri</span>
               </p>
               <p className="text-xs text-emerald-100/75">
                 7 gün üst üste pratik yaparak Sihirbaz Çırağı rozetini kazan.
@@ -412,7 +417,7 @@ export function AchievementsAndFriends({
                             <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100/60 font-mono-num mt-1">
                               <span>{streak} gün seri</span>
                               <span aria-hidden="true">·</span>
-                              <span>{xp} XP</span>
+                              <span>{xp} Puan</span>
                               <span aria-hidden="true">·</span>
                               <span>{badges.length} rozet</span>
                               {hasApprentice && (

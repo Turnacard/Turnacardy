@@ -260,7 +260,7 @@ export function LiveDrillArena({
               Aşama {Math.min(currentStageIdx + 1, steps.length)}/{steps.length}
             </span>
             <span className="text-zinc-600" aria-hidden="true">·</span>
-            <span className="text-fuchsia-300 font-semibold">+{sessionXp} XP</span>
+            <span className="text-fuchsia-300 font-semibold">+{sessionXp} Puan</span>
           </div>
         </div>
 

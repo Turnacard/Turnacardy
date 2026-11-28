@@ -1,27 +1,36 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Loader2, Plus, AlertCircle, ArrowUpDown } from 'lucide-react';
+import { AlertCircle, ArrowUpDown, Check, Loader2, Lock, Plus } from 'lucide-react';
 import { DIFFICULTY_LABELS, DIFFICULTY_ORDER } from '../data/techniques';
-import type { Technique } from '../types';
+import type { Technique, TechniqueTier } from '../types';
 
 interface TechniqueAskBarProps {
   techniques: Technique[];
   activeId: string;
+  unlockedTrickIds: string[];
   onSelect: (id: string) => void;
   onTechniqueLearned: (tech: Technique) => void;
 }
 
 type DifficultyFilter = 'all' | Technique['difficulty'];
+type TierFilter = 'all' | TechniqueTier;
 
 const FILTER_OPTIONS: { value: DifficultyFilter; label: string }[] = [
   { value: 'all', label: 'Tümü' },
   { value: 'Başlangıç', label: 'Kolay' },
   { value: 'Orta', label: 'Orta' },
-  { value: 'İleri', label: 'Uzman' },
+  { value: 'İleri', label: 'Zor' },
+];
+
+const TIER_OPTIONS: { value: TierFilter; label: string }[] = [
+  { value: 'all', label: 'Hepsi' },
+  { value: 'free', label: 'Ücretsiz (3)' },
+  { value: 'paid', label: 'Pro (3)' },
 ];
 
 export function TechniqueAskBar({
   techniques,
   activeId,
+  unlockedTrickIds,
   onSelect,
   onTechniqueLearned,
 }: TechniqueAskBarProps) {
@@ -29,22 +38,23 @@ export function TechniqueAskBar({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
+  const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortByDifficulty, setSortByDifficulty] = useState<boolean>(true);
 
   const visibleTechniques = useMemo(() => {
-    const filtered =
-      difficultyFilter === 'all'
-        ? techniques
-        : techniques.filter((t) => t.difficulty === difficultyFilter);
+    const filtered = techniques.filter((t) => {
+      if (difficultyFilter !== 'all' && t.difficulty !== difficultyFilter) return false;
+      if (tierFilter !== 'all' && t.tier !== tierFilter) return false;
+      return true;
+    });
 
     if (!sortByDifficulty) return filtered;
 
     return [...filtered].sort((a, b) => {
-      const diffDelta = DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty];
-      if (diffDelta !== 0) return diffDelta;
-      return 0;
+      if (a.tier !== b.tier) return a.tier === 'free' ? -1 : 1;
+      return DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty];
     });
-  }, [techniques, difficultyFilter, sortByDifficulty]);
+  }, [techniques, difficultyFilter, tierFilter, sortByDifficulty]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -72,12 +82,14 @@ export function TechniqueAskBar({
         title: data.title || `${trimmed} Nasıl Yapılır?`,
         summary: data.summary || '',
         difficulty: data.difficulty || 'Orta',
+        tier: 'free',
         steps: Array.isArray(data.steps) ? data.steps.slice(0, 5) : [],
         isCustom: true,
       };
 
       onTechniqueLearned(newTechnique);
       setDifficultyFilter('all');
+      setTierFilter('all');
       setQuery('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bağlantı hatası.');
@@ -88,30 +100,56 @@ export function TechniqueAskBar({
 
   return (
     <div className="space-y-3">
-      {/* Difficulty Filter Tabs & Path Sorting */}
+      {/* Difficulty & Tier Filter Tabs + Path Sorting */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0D382B]/90 border border-emerald-200/[0.15]"
-          role="group"
-          aria-label="Zorluk seviyesine göre filtrele"
-        >
-          {FILTER_OPTIONS.map((opt) => {
-            const isSelected = difficultyFilter === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setDifficultyFilter(opt.value)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-fuchsia-400 text-zinc-950 font-semibold'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0D382B]/90 border border-emerald-200/[0.15]"
+            role="group"
+            aria-label="Zorluk seviyesine göre filtrele"
+          >
+            {FILTER_OPTIONS.map((opt) => {
+              const isSelected = difficultyFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDifficultyFilter(opt.value)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-fuchsia-400 text-zinc-950 font-semibold'
+                      : 'text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0D382B]/90 border border-emerald-200/[0.15]"
+            role="group"
+            aria-label="Erişim türüne göre filtrele"
+          >
+            {TIER_OPTIONS.map((opt) => {
+              const isSelected = tierFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setTierFilter(opt.value)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-amber-200 text-zinc-950 font-semibold'
+                      : 'text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <button
@@ -125,7 +163,7 @@ export function TechniqueAskBar({
           aria-pressed={sortByDifficulty}
         >
           <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
-          <span>{sortByDifficulty ? 'Sıra: Kolaydan Uzmana' : 'Sıra: Varsayılan'}</span>
+          <span>{sortByDifficulty ? 'Sıra: Kolaydan Zora' : 'Sıra: Varsayılan'}</span>
         </button>
       </div>
 
@@ -137,11 +175,14 @@ export function TechniqueAskBar({
       >
         {visibleTechniques.length === 0 ? (
           <p className="text-xs text-emerald-100/75 py-2">
-            Bu zorluk seviyesinde teknik bulunamadı.
+            Bu filtreye uygun teknik bulunamadı.
           </p>
         ) : (
           visibleTechniques.map((tech) => {
             const isActive = tech.id === activeId;
+            const isPaid = tech.tier === 'paid';
+            const isUnlocked = !isPaid || unlockedTrickIds.includes(tech.id);
+
             return (
               <button
                 key={tech.id}
@@ -152,15 +193,39 @@ export function TechniqueAskBar({
                 className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                   isActive
                     ? 'bg-fuchsia-400 text-zinc-950 font-semibold'
-                    : 'bg-[#0D382B]/90 text-zinc-200 border border-emerald-200/[0.15] hover:text-white hover:bg-[#124938]'
+                    : isPaid && !isUnlocked
+                      ? 'bg-[#07231A]/95 text-amber-100 border border-amber-200/30 hover:bg-[#124938]'
+                      : 'bg-[#0D382B]/90 text-zinc-200 border border-emerald-200/[0.15] hover:text-white hover:bg-[#124938]'
                 }`}
               >
+                {isPaid && !isUnlocked && (
+                  <Lock className={`w-3 h-3 shrink-0 ${isActive ? 'text-zinc-900' : 'text-amber-200'}`} />
+                )}
+                {isPaid && isUnlocked && (
+                  <Check className={`w-3 h-3 shrink-0 ${isActive ? 'text-zinc-900' : 'text-emerald-400'}`} />
+                )}
                 <span>{tech.name}</span>
                 <span aria-hidden="true" className={isActive ? 'text-zinc-800' : 'text-emerald-200/65'}>
                   ·
                 </span>
                 <span className={isActive ? 'text-zinc-900' : 'text-emerald-100/75'}>
                   {DIFFICULTY_LABELS[tech.difficulty]}
+                </span>
+                <span aria-hidden="true" className={isActive ? 'text-zinc-800' : 'text-emerald-200/65'}>
+                  ·
+                </span>
+                <span
+                  className={
+                    isActive
+                      ? 'text-zinc-950 font-semibold'
+                      : isPaid
+                        ? isUnlocked
+                          ? 'text-emerald-300'
+                          : 'text-amber-200 font-mono-num'
+                        : 'text-teal-300'
+                  }
+                >
+                  {isPaid ? (isUnlocked ? 'Pro Açık' : `${tech.priceSol ?? 0.01} SOL`) : 'Ücretsiz'}
                 </span>
               </button>
             );
@@ -178,7 +243,7 @@ export function TechniqueAskBar({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Başka teknik sor (ör. Riffle Force, Erdnase Change)..."
+          placeholder="Başka teknik sor (ör. Riffle Force, Faro Shuffle)..."
           disabled={loading}
           className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0D382B]/90 border border-emerald-200/[0.15] text-sm text-white placeholder:text-emerald-200/65 focus:outline-none focus:border-fuchsia-400/70"
         />

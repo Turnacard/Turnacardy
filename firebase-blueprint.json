@@ -27,7 +27,7 @@
     },
     "LearnerProfile": {
       "title": "LearnerProfile",
-      "description": "Public-safe card magic learner progress, active technique, and unlocked achievement badges.",
+      "description": "Public-safe card magic learner progress, active technique, unlocked paid tricks, and achievement badges.",
       "type": "object",
       "properties": {
         "uid": {
@@ -63,7 +63,7 @@
         },
         "xp": {
           "type": "integer",
-          "description": "Total muscle-memory XP earned."
+          "description": "Total points (Puan) earned."
         },
         "streakDays": {
           "type": "integer",
@@ -90,6 +90,10 @@
           "type": "array",
           "description": "Distinct technique names practiced (max 30)."
         },
+        "unlockedTrickIds": {
+          "type": "array",
+          "description": "Paid technique IDs unlocked via Solana (max 20)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -114,9 +118,49 @@
         "lastPracticeDate",
         "unlockedBadgeIds",
         "practicedTechniques",
+        "unlockedTrickIds",
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SolanaPurchase": {
+      "title": "SolanaPurchase",
+      "description": "On-chain verified Solana payment receipt for unlocking a paid card trick.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trickId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "amountSol": {
+          "type": "number"
+        },
+        "network": {
+          "type": "string",
+          "enum": ["devnet", "mainnet-beta"]
+        },
+        "walletAddress": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "trickId", "signature", "amountSol", "network", "walletAddress", "createdAt"]
     },
     "FriendCodeLookup": {
       "title": "FriendCodeLookup",
@@ -227,11 +271,15 @@
     },
     "/learners/{userId}": {
       "schema": { "$ref": "#/entities/LearnerProfile" },
-      "description": "Public-safe learning profile with active technique, XP, streak, and achievement badges."
+      "description": "Public-safe learning profile with active technique, points, unlocked paid tricks, streak, and achievement badges."
     },
     "/learners/{learnerId}/nudges/{nudgeId}": {
       "schema": { "$ref": "#/entities/CoLearningNudge" },
       "description": "Co-learning cheers and practice invites received from friends."
+    },
+    "/learners/{userId}/solanaPurchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/SolanaPurchase" },
+      "description": "Verified Solana transaction receipts unlocking paid tricks."
     },
     "/friendCodes/{code}": {
       "schema": { "$ref": "#/entities/FriendCodeLookup" },

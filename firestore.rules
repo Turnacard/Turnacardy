@@ -51,12 +51,12 @@ service cloud.firestore {
       return data.keys().hasAll([
           'uid', 'displayName', 'friendCode', 'currentTechnique', 'currentTechniqueTitle',
           'xp', 'streakDays', 'completedReps', 'photoChecks', 'lastPracticeDate',
-          'unlockedBadgeIds', 'practicedTechniques', 'createdAt', 'updatedAt'
+          'unlockedBadgeIds', 'practicedTechniques', 'unlockedTrickIds', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'friendCode', 'currentTechnique', 'currentTechniqueTitle',
           'xp', 'streakDays', 'completedReps', 'photoChecks', 'lastPracticeDate',
-          'unlockedBadgeIds', 'practicedTechniques', 'createdAt', 'updatedAt'
+          'unlockedBadgeIds', 'practicedTechniques', 'unlockedTrickIds', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == userId
@@ -74,8 +74,24 @@ service cloud.firestore {
         && (data.unlockedBadgeIds.size() == 0 || data.unlockedBadgeIds[0] is string)
         && data.practicedTechniques is list && data.practicedTechniques.size() <= 30
         && (data.practicedTechniques.size() == 0 || data.practicedTechniques[0] is string)
+        && data.unlockedTrickIds is list && data.unlockedTrickIds.size() <= 20
+        && (data.unlockedTrickIds.size() == 0 || data.unlockedTrickIds[0] is string)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidSolanaPurchase(data, userId) {
+      return data.keys().hasAll(['ownerId', 'trickId', 'signature', 'amountSol', 'network', 'walletAddress', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'trickId', 'signature', 'amountSol', 'network', 'walletAddress', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.trickId is string && data.trickId.size() >= 1 && data.trickId.size() <= 64
+        && data.signature is string && data.signature.size() >= 32 && data.signature.size() <= 128
+        && data.amountSol is number && data.amountSol > 0 && data.amountSol <= 1000
+        && data.network in ['devnet', 'mainnet-beta']
+        && data.walletAddress is string && data.walletAddress.size() >= 32 && data.walletAddress.size() <= 64
+        && data.createdAt is timestamp;
     }
 
     function isValidFriendCodeLookup(data) {
@@ -177,6 +193,7 @@ service cloud.firestore {
           'lastPracticeDate',
           'unlockedBadgeIds',
           'practicedTechniques',
+          'unlockedTrickIds',
           'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isOwner(userId);
@@ -194,9 +211,23 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isValidId(userId) && isValidId(nudgeId) && isOwner(userId);
       }
+
+      // 5. Verified Solana purchase receipts
+      match /solanaPurchases/{purchaseId} {
+        allow get: if isValidId(userId) && isValidId(purchaseId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(purchaseId)
+          && isEmailVerified()
+          && isOwner(userId)
+          && isValidSolanaPurchase(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
     }
 
-    // 5. Friend code exact lookup index
+    // 6. Friend code exact lookup index
     match /friendCodes/{code} {
       allow get: if isValidFriendCodeId(code) && isEmailVerified();
       allow list: if false;

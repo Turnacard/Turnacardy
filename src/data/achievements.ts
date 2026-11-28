@@ -42,6 +42,26 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     },
   },
   {
+    id: 'puan-koleksiyoncusu',
+    title: 'Puan Avcısı',
+    description: 'Fotoğraf analizi ve canlı kamera antrenmanlarından toplam 200 Puan topladın.',
+    requirementLabel: '200 Puan',
+    checkProgress: (p) => {
+      const current = Math.min(200, p.xp);
+      return { unlocked: p.xp >= 200, current, target: 200 };
+    },
+  },
+  {
+    id: 'solana-ustasi',
+    title: 'Pro Sihirbaz',
+    description: 'Solana (SOL) ile en az 1 Pro tekniğin kilidini blokzincir üzerinde açtın.',
+    requirementLabel: '1 Pro teknik aç',
+    checkProgress: (p) => {
+      const count = Math.min(1, p.unlockedTrickIds.length);
+      return { unlocked: p.unlockedTrickIds.length >= 1, current: count, target: 1 };
+    },
+  },
+  {
     id: 'teknik-kasifi',
     title: 'Teknik Kaşifi',
     description: 'En az 3 farklı kart tekniği üzerinde pratik yaptın.',

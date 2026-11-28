@@ -1,10 +1,12 @@
 import 'dotenv/config';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, clusterApiUrl } from '@solana/web3.js';
 import {
   GoogleGenAI,
   Type,
@@ -65,9 +67,256 @@ function extractGeminiError(err: unknown): { status: number; message: string } {
   };
 }
 
+const PAID_TRICK_PRICES_SOL: Record<string, number> = {
+  'charlier-cut': 0.01,
+  'elmsley-count': 0.025,
+  'erdnase-color-change': 0.05,
+};
+
+let cachedDefaultTreasury: string | null = null;
+
+async function getSolanaConfig(): Promise<{
+  network: 'devnet' | 'mainnet-beta';
+  rpcUrl: string;
+  treasuryAddress: string;
+}> {
+  const network = process.env.SOLANA_NETWORK === 'mainnet-beta' ? 'mainnet-beta' : 'devnet';
+  const rpcUrl = process.env.SOLANA_RPC_URL?.trim() || clusterApiUrl(network);
+  const envAddress = process.env.SOLANA_TREASURY_ADDRESS?.trim();
+
+  let treasuryAddress = '';
+  if (envAddress) {
+    try {
+      treasuryAddress = new PublicKey(envAddress).toBase58();
+    } catch {
+      treasuryAddress = '';
+    }
+  }
+
+  if (!treasuryAddress) {
+    if (!cachedDefaultTreasury) {
+      const seed = crypto.createHash('sha256').update('el-sihri-solana-treasury-v1').digest();
+      const kp = await Keypair.fromSeed(seed);
+      cachedDefaultTreasury = kp.publicKey.toBase58();
+    }
+    treasuryAddress = cachedDefaultTreasury;
+  }
+
+  return { network, rpcUrl, treasuryAddress };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '12mb' }));
+
+  // 0) Solana Ağı & Hazine Adresi Yapılandırması
+  app.get('/api/solana/config', async (_req: Request, res: Response) => {
+    try {
+      const config = await getSolanaConfig();
+      res.json(config);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Solana yapılandırma hatası.';
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // 0b) Solana On-Chain Ödeme Doğrulama
+  app.post('/api/solana/verify-tx', async (req: Request, res: Response) => {
+    try {
+      const { signature, trickId, walletAddress } = req.body as {
+        signature?: string;
+        trickId?: string;
+        walletAddress?: string;
+      };
+
+      const cleanSig = (signature ?? '').trim();
+      const cleanTrickId = (trickId ?? '').trim();
+      const cleanWallet = (walletAddress ?? '').trim();
+
+      if (!cleanSig || cleanSig.length < 32 || cleanSig.length > 128) {
+        res.status(400).json({ error: 'Geçerli bir Solana işlem imzası (signature) gönderilmedi.' });
+        return;
+      }
+
+      const expectedSol = PAID_TRICK_PRICES_SOL[cleanTrickId];
+      if (!expectedSol) {
+        res.status(400).json({ error: 'Geçersiz veya ücretsiz teknik kimliği.' });
+        return;
+      }
+
+      const config = await getSolanaConfig();
+      const connection = new Connection(config.rpcUrl, 'confirmed');
+      const expectedLamports = Math.round(expectedSol * LAMPORTS_PER_SOL);
+
+      let parsedTx = null;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        parsedTx = await connection.getParsedTransaction(cleanSig, {
+          maxSupportedTransactionVersion: 0,
+          commitment: 'confirmed',
+        });
+        if (parsedTx) break;
+        await sleep(1200);
+      }
+
+      if (!parsedTx) {
+        res.status(404).json({
+          error: 'İşlem henüz Solana ağında doğrulanamadı. Birkaç saniye bekleyip tekrar deneyin.',
+        });
+        return;
+      }
+
+      if (!parsedTx.meta || parsedTx.meta.err !== null) {
+        res.status(400).json({ error: 'Solana işlemi ağ üzerinde başarısız oldu.' });
+        return;
+      }
+
+      let matchedLamports = 0;
+      const instructions = parsedTx.transaction.message.instructions;
+      for (const ix of instructions) {
+        if ('parsed' in ix && ix.parsed && typeof ix.parsed === 'object') {
+          const parsed = ix.parsed as {
+            type?: string;
+            info?: { destination?: string; source?: string; lamports?: number };
+          };
+          if (
+            parsed.type === 'transfer' &&
+            parsed.info?.destination === config.treasuryAddress &&
+            (!cleanWallet || parsed.info?.source === cleanWallet)
+          ) {
+            matchedLamports += Number(parsed.info?.lamports ?? 0);
+          }
+        }
+      }
+
+      if (matchedLamports < expectedLamports) {
+        const accountKeys = parsedTx.transaction.message.accountKeys;
+        const treasuryIdx = accountKeys.findIndex(
+          (k) => k.pubkey.toBase58() === config.treasuryAddress
+        );
+        if (treasuryIdx >= 0) {
+          const pre = Number(parsedTx.meta.preBalances[treasuryIdx] ?? 0);
+          const post = Number(parsedTx.meta.postBalances[treasuryIdx] ?? 0);
+          matchedLamports = Math.max(matchedLamports, post - pre);
+        }
+      }
+
+      if (matchedLamports < expectedLamports) {
+        res.status(400).json({
+          error: `Ödeme tutarı yetersiz. Beklenen: ${expectedSol} SOL.`,
+        });
+        return;
+      }
+
+      const explorerCluster = config.network === 'devnet' ? '?cluster=devnet' : '';
+      const explorerUrl = `https://explorer.solana.com/tx/${cleanSig}${explorerCluster}`;
+
+      res.json({
+        verified: true,
+        signature: cleanSig,
+        trickId: cleanTrickId,
+        amountSol: expectedSol,
+        network: config.network,
+        slot: Number(parsedTx.slot),
+        blockTime: parsedTx.blockTime != null ? Number(parsedTx.blockTime) : null,
+        explorerUrl,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Solana doğrulama hatası.';
+      res.status(500).json({ error: `Solana ağına bağlanılamadı: ${msg}` });
+    }
+  });
+
+  // 0c) Blockchain Üzerinden Cüzdan Sahipliği Senkronizasyonu (On-Chain Memo & Transfer Taraması)
+  app.get('/api/solana/wallet-unlocks/:walletAddress', async (req: Request, res: Response) => {
+    try {
+      const rawWallet = (req.params.walletAddress ?? '').trim();
+      let walletPubkey: PublicKey;
+      try {
+        walletPubkey = new PublicKey(rawWallet);
+      } catch {
+        res.status(400).json({ error: 'Geçersiz Solana cüzdan adresi.' });
+        return;
+      }
+
+      const config = await getSolanaConfig();
+      const connection = new Connection(config.rpcUrl, 'confirmed');
+      const explorerCluster = config.network === 'devnet' ? '?cluster=devnet' : '';
+
+      const signatures = await connection.getSignaturesForAddress(
+        walletPubkey,
+        { limit: 25 },
+        'confirmed'
+      );
+
+      const rawLatestSlot = await connection.getSlot('confirmed').catch(() => null);
+      const latestSlot = rawLatestSlot !== null ? Number(rawLatestSlot) : null;
+      const unlocks: Array<{
+        trickId: string;
+        signature: string;
+        amountSol: number;
+        network: 'devnet' | 'mainnet-beta';
+        slot: number;
+        blockTime: number | null;
+        memo: string | null;
+        explorerUrl: string;
+      }> = [];
+      const seenTricks = new Set<string>();
+
+      for (const sigInfo of signatures) {
+        if (sigInfo.err !== null) continue;
+        const memo = typeof sigInfo.memo === 'string' ? sigInfo.memo : '';
+        const match = memo.match(/EL_SIHRI:PRO_UNLOCK:([a-z0-9-]+)/i);
+        if (!match) continue;
+
+        const trickId = match[1].toLowerCase();
+        const expectedSol = PAID_TRICK_PRICES_SOL[trickId];
+        if (!expectedSol || seenTricks.has(trickId)) continue;
+
+        const parsedTx = await connection.getParsedTransaction(sigInfo.signature, {
+          maxSupportedTransactionVersion: 0,
+          commitment: 'confirmed',
+        });
+        if (!parsedTx?.meta || parsedTx.meta.err !== null) continue;
+
+        const expectedLamports = Math.round(expectedSol * LAMPORTS_PER_SOL);
+        const accountKeys = parsedTx.transaction.message.accountKeys;
+        const treasuryIdx = accountKeys.findIndex(
+          (k) => k.pubkey.toBase58() === config.treasuryAddress
+        );
+        if (treasuryIdx < 0) continue;
+
+        const pre = Number(parsedTx.meta.preBalances[treasuryIdx] ?? 0);
+        const post = Number(parsedTx.meta.postBalances[treasuryIdx] ?? 0);
+        if (post - pre < expectedLamports) continue;
+
+        seenTricks.add(trickId);
+        unlocks.push({
+          trickId,
+          signature: sigInfo.signature,
+          amountSol: expectedSol,
+          network: config.network,
+          slot: Number(sigInfo.slot),
+          blockTime: sigInfo.blockTime != null ? Number(sigInfo.blockTime) : null,
+          memo,
+          explorerUrl: `https://explorer.solana.com/tx/${sigInfo.signature}${explorerCluster}`,
+        });
+      }
+
+      res.json({
+        walletAddress: walletPubkey.toBase58(),
+        network: config.network,
+        latestSlot,
+        unlocks,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Zincir taraması başarısız.';
+      res.status(500).json({ error: `Solana zinciri taranamadı: ${msg}` });
+    }
+  });
 
   // 1) Fotoğraf Analizi: Parmak pozisyonları ve iki kart hizası kontrolü + 5 başlıkta geri bildirim
   app.post('/api/analyze-photo', async (req: Request, res: Response) => {
