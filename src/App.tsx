@@ -581,7 +581,7 @@ export default function App() {
             }}
             className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
           >
-            El Sihri
+            Turnacard
           </a>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
